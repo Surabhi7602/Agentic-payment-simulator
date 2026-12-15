@@ -634,10 +634,10 @@ Cases:
 Phases are done in order; each ends with a "done when" check before the next one starts.
 
 ### Phase 1: foundation + ledger
-- [ ] Repo scaffold, `uv`, ruff, Docker Compose Postgres, Alembic, Makefile, config guards, `CLAUDE.md`.
-- [ ] Migration 001 (all tables).
-- [ ] `db.py`: engine + `wallet_transaction()` (per-user lock, READ COMMITTED check, lock timeout) + its tests (isolation guard, lock timeout).
-- [ ] `ledger.service.post_entry()` + balance queries + account creation.
+- [x] Repo scaffold, `uv`, ruff, Docker Compose Postgres, Alembic, Makefile, config guards, `CLAUDE.md`.
+- [x] Migration 001 (all tables).
+- [x] `db.py`: engine + `wallet_transaction()` (per-user lock, READ COMMITTED check, lock timeout) + its tests (isolation guard, lock timeout).
+- [x] `ledger.service.post_entry()` + balance queries + account creation.
 - [ ] Unit + Hypothesis property tests for the ledger (fake Stripe events, real Postgres).
 - [ ] Async webhook endpoint with signature verification, idempotent handlers (business keys + conditional status updates), taking the user's wallet lock for wallet postings (test with `stripe trigger`).
 - **Done when:** property tests pass; replaying a webhook 10× yields one ledger entry.
