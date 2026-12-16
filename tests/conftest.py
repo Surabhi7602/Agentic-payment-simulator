@@ -34,3 +34,26 @@ def db(db_engine: Engine) -> Iterator[Connection]:
             yield conn
         finally:
             trans.rollback()
+
+
+APP_TABLES = (
+    "approval_requests, policy_audit_log, authorizations, funding_transfers, bank_links, "
+    "agents, users, postings, journal_entries, accounts"
+)
+
+
+@pytest.fixture
+def clean_db(db_engine: Engine) -> Iterator[Engine]:
+    """For tests that must commit (e.g. several connections). Empties the test DB before and after.
+
+    TRUNCATE is used because the ledger tables reject DELETE (append-only triggers fire per row;
+    TRUNCATE is a separate statement-level operation). Only ever run against the test database.
+    """
+
+    def truncate() -> None:
+        with db_engine.begin() as conn:
+            conn.execute(text(f"TRUNCATE {APP_TABLES}"))
+
+    truncate()
+    yield db_engine
+    truncate()
