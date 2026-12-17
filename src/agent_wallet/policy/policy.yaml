@@ -1,0 +1,15 @@
+# Spending policy for agents (PLAN.md §8). Amounts are in cents.
+# Validated at load time: unknown keys, wrong types and inconsistent limits are errors.
+agent_defaults:
+  currency: USD
+  max_per_transaction_minor: 10000        # $100
+  max_per_day_minor: 25000                # $250
+  require_approval_above_minor: 5000      # $50: above this, a human must approve first (ADR-002)
+  approval_request_ttl_minutes: 1440      # an unanswered request lapses after 24h
+  approval_grant_ttl_minutes: 60          # an approved grant must be used within 1h
+  allowed_merchant_categories:            # Stripe merchant categories
+    - book_stores
+    - computer_software_stores
+    - eating_places_restaurants
+  blocked_merchants: []                   # catalog names, blocked even if the category is allowed
+  allow_overdraft: false

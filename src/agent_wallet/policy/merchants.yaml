@@ -1,0 +1,16 @@
+# Simulated merchant catalog (PLAN.md §7.2): merchant name -> Stripe merchant category.
+# In a real card network the category comes from the merchant's bank, never from the spender.
+# Here it comes from this file, never from the agent. All merchants are fictional.
+merchants:
+  - name: Corner Bookshop
+    category: book_stores
+  - name: Page Turner Books
+    category: book_stores
+  - name: Byte Software
+    category: computer_software_stores
+  - name: Luigi's Trattoria
+    category: eating_places_restaurants
+  - name: Gadget Barn                     # category not allowed by policy.yaml
+    category: electronics_stores
+  - name: Lucky Star Casino               # category not allowed by policy.yaml
+    category: betting_casino_gambling
