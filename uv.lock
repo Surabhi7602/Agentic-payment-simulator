@@ -11,6 +11,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic-settings" },
+    { name = "pyyaml" },
     { name = "sqlalchemy" },
     { name = "stripe" },
     { name = "typer" },
@@ -24,6 +25,7 @@ dev = [
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "types-pyyaml" },
 ]
 
 [package.metadata]
@@ -32,6 +34,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pydantic-settings", specifier = ">=2.4" },
+    { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "stripe", specifier = ">=11.0" },
     { name = "typer", specifier = ">=0.12" },
@@ -45,6 +48,7 @@ dev = [
     { name = "mypy", specifier = ">=1.11" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.6" },
+    { name = "types-pyyaml", specifier = ">=6.0.12.20261216" },
 ]
 
 [[package]]
@@ -810,6 +814,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/f4/8f/4583099c74623e04610d9df01ff58a9217935e88fdbd4b14167ebe99c134/typer-0.29.3.tar.gz", hash = "sha256:8189a53bb9684dc551e0b61e71904b323214884f2eb14bfe71aa859ae980d10a", size = 205982, upload-time = "2026-11-26T08:20:50.693Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d9/43/a3e7ce867dc4fa852f4223ada99d29bc9ba5faf32496b63ec587cd10a0d7/typer-0.29.3-py3-none-any.whl", hash = "sha256:1fd37275046faecc86caa2e0e313978c10db71533fc0fe1a48f4e03a60efc23c", size = 121082, upload-time = "2026-11-26T08:20:49.527Z" },
+]
+
+[[package]]
+name = "types-pyyaml"
+version = "6.0.12.20261216"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/75/37/06ef2c0a5905260e1017d0190f65305117768eaa5fab9d4f22ede24d329f/types_pyyaml-6.0.12.20261216.tar.gz", hash = "sha256:9dc2c77adbb9268dbb62426a930665ac390cddc3d9934eb4a6a36598beb845e6", size = 19228, upload-time = "2026-12-16T12:56:43.757Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f2/07/38cc5b80b8c259de456f1fef37ecd641a7d8daa5405b7b3699ed3f796eb7/types_pyyaml-6.0.12.20261216-py3-none-any.whl", hash = "sha256:722ce6fa4aa260a83686b8071a4d9e1c89706ce90da1a181eaa2b06ae39fa0e3", size = 21339, upload-time = "2026-12-16T12:56:42.773Z" },
 ]
 
 [[package]]

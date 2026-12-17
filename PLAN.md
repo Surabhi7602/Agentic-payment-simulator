@@ -116,8 +116,9 @@ Agentic-payment-simulator/
     policy/
       policy.yaml
       merchants.yaml     # simulated merchant catalog: name -> merchant category (see §7.2)
-      rules.py
-      engine.py          # pure function: (request, context) -> Decision
+      model.py           # Policy, PurchaseRequest, PolicyContext, Decision, Rule
+      loader.py          # strict loading of policy.yaml and merchants.yaml
+      engine.py          # pure function: (request, context, policy) -> Decision
       audit.py
     agent/
       tools.py
@@ -520,7 +521,7 @@ balance is only safe because both take the same wallet lock.
 ## 8. Policy engine
 
 ### Shape
-`engine.evaluate(request: PurchaseRequest, ctx: PolicyContext) -> Decision` is a **pure function**: no I/O, fully unit-testable. Decision = `{approved: bool, reason: str, rules_evaluated: list[{rule, passed, detail}]}`.
+`engine.evaluate(request: PurchaseRequest, ctx: PolicyContext, policy: Policy) -> Decision` is a **pure function**: no I/O, fully unit-testable. Decision = `{approved: bool, reason: str, rules_evaluated: list[{rule, passed, detail}]}`.
 
 ### `policy.yaml` (example)
 ```yaml
@@ -540,14 +541,14 @@ agent_defaults:
 ```
 
 ### Rules (evaluated in order, all recorded)
-1. Currency matches.
-2. Amount ≤ per-transaction cap.
-3. Spend today (§6 definition) + amount ≤ daily cap.
-4. Merchant category (from the catalog / Stripe `merchant_data`, never from the agent) allowed and merchant not blocked.
-5. Amount ≤ available balance (no overdraft).
-6. Amount ≤ approval threshold, **or** a usable approval grant exists for this agent, merchant and amount (ADR-002). Fails with reason `needs_approval`.
+1. Currency matches. Fails with `currency_mismatch`.
+2. Amount ≤ per-transaction cap. Fails with `over_per_transaction_cap`.
+3. Spend today (§6 definition) + amount ≤ daily cap. Fails with `over_daily_cap`.
+4. Merchant category (from the catalog / Stripe `merchant_data`, never from the agent) allowed and merchant not blocked. Fails with `merchant_not_allowed`.
+5. Amount ≤ available balance (no overdraft). Fails with `insufficient_funds`.
+6. Amount ≤ approval threshold, **or** a usable approval grant exists for this agent, merchant and amount (ADR-002). Fails with `needs_approval`.
 
-All rules are evaluated and recorded; `reason` is the name of the first failed rule.
+All rules are evaluated and recorded; `reason` is the first failed rule's code (or `approved`). Limits are inclusive (exactly $100 passes a $100 cap). `PurchaseRequest` has no field for the agent's `reason`, so the engine can't use it. When several grants are usable, the one expiring first is used; a grant is only consumed when the purchase is above the threshold. Implemented in `policy/model.py`, `policy/engine.py`, `policy/loader.py`.
 
 ### Approvals (ADR-002: decided)
 The real-time authorization can't wait for a human, so a purchase above the threshold is
@@ -656,7 +657,7 @@ Phases are done in order; each ends with a "done when" check before the next one
 - [ ] ACH mandate acceptance in `cli link-bank`, stored on `bank_links` and sent with the PaymentIntent.
 - [ ] ACH PaymentIntent (`cli fund`): row first (`initiating`), then Stripe, then update; `--resume` for stuck transfers; webhook handlers + state machine.
 - [ ] Failure path using Stripe ACH test numbers; out-of-order catch-up; fee posting.
-- [ ] Policy engine (pure) + `policy.yaml` + `merchants.yaml` + unit tests. Built here because it has no Stripe dependency and keeps Phase 3 smaller.
+- [x] Policy engine (pure) + `policy.yaml` + `merchants.yaml` + unit tests. Built here because it has no Stripe dependency and keeps Phase 3 smaller.
 - **Done when:** success and failure paths both leave balanced ledgers with correct pending/available.
 
 ### Phase 3: spending rail + agent
