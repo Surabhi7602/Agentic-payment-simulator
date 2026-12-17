@@ -1,8 +1,8 @@
 """FastAPI app wiring. Run with `make serve` (uvicorn, factory mode).
 
 `create_app()` loads settings first, so the sandbox guards run before the server accepts a
-request, and it refuses to start without `STRIPE_WEBHOOK_SECRET`: an endpoint that can't
-verify signatures must not exist.
+request. It refuses to start without `STRIPE_WEBHOOK_SECRET` (an endpoint that can't verify
+signatures must not exist) or without `STRIPE_SECRET_KEY` (needed to read ACH fees).
 """
 
 from __future__ import annotations
@@ -30,7 +30,9 @@ def create_app(
     app = FastAPI(title="agent-wallet", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.stripe_webhook_secret = webhook_secret
     app.state.stripe_event_handlers = dict(
-        stripe_event_handlers if stripe_event_handlers is not None else stripe_events.HANDLERS
+        stripe_event_handlers
+        if stripe_event_handlers is not None
+        else stripe_events.default_handlers(settings)  # ConfigError without STRIPE_SECRET_KEY
     )
     app.include_router(stripe_events.router)
 

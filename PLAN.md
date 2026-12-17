@@ -110,7 +110,8 @@ Agentic-payment-simulator/
       stripe_ach.py      # customer, payment method, ACH PaymentIntent
       stripe_issuing.py  # cardholder, card, test-helper auth/capture/expire, funding
     webhooks/
-      stripe_events.py   # async events → ledger
+      stripe_events.py   # async endpoint: signature check, dispatch by event type
+      funding.py         # ACH funding events → ledger (payment_intent.*)
       issuing_auth.py    # synchronous real-time authorization endpoint
     policy/
       policy.yaml
@@ -500,12 +501,16 @@ balance is only safe because both take the same wallet lock.
 - Verify signature with `STRIPE_WEBHOOK_SECRET`.
 - **Duplicates are handled without an event table.** Stripe may deliver the same event more than once, or send a different event id for the same state change. Two mechanisms make every handler safe to run again:
   - Ledger idempotency keys are derived from the *business* event (e.g. PaymentIntent id + target status), so a repeat posts nothing.
-  - The status state machine below treats an event for a step already reached as stale, so status updates are not repeated.
+  - Status only moves forward, with conditional updates, so a repeat can't move it twice.
   A repeated event therefore returns 200 and changes nothing. Handlers must not have any other side effects that a repeat could duplicate.
+- **The ledger decides what is posted, not the status.** For any event that doesn't move backwards, the handler posts *every* entry up to that step (`succeeded` posts the `processing` entry, then the `succeeded` entry); entries already posted are no-ops. This matters because `cli fund` moves the row to `processing` itself (§7.1 step 4) without posting, so "status already reached" must not mean "skip the entry". (Implemented in `webhooks/funding.py`.)
 - Funding status moves `initiating → processing → succeeded | failed`, or `initiating → failed` when Stripe rejects the request outright (§7.1 step 4).
 - Events can arrive out of order. Handlers check the current `funding_transfers.status` and distinguish two cases:
   - **Stale event** (moves backwards, e.g. `processing` arriving after `succeeded`): log and ignore. No ledger change.
   - **Skipped-ahead event** (e.g. `succeeded` arriving before `processing`): **catch up**, do not ignore, because Stripe will not resend it. Post the missing intermediate entries first (e.g. the `processing` entry, under its normal idempotency key), then the current one, all in one transaction. Because keys are business-derived, the late `processing` event is then a no-op.
+  - **Same final status again:** duplicate, ignored. **The other final status** (`payment_failed` after `succeeded`, or the reverse): never applied; logged as an error for reconciliation.
+  - **Not ours** (no transfer matches, e.g. events from `stripe trigger`): 200, ignored. **Mismatch** (amount, currency or PaymentIntent id differs from our row): nothing posted, logged as an error.
+  - All ignored cases return 200: a redelivery would never change the answer.
   - Optionally, fetch the PaymentIntent from Stripe (before opening the transaction) and drive state from its actual `status` instead of the event payload.
 - Every handler that posts to a user's wallet takes that user's wallet lock (`wallet_transaction()`, §6 concurrency control), so a user's events are processed one at a time. Status changes are conditional updates (`... WHERE status = :expected`), so two events for the same object (e.g. capture and expire for one authorization) cannot both apply.
 - Return 2xx quickly; never call external APIs inside the handler transaction. Anything needed from Stripe (current status, fee from the balance transaction) is fetched *before* the transaction opens.
@@ -640,7 +645,8 @@ Phases are done in order; each ends with a "done when" check before the next one
 - [x] `db.py`: engine + `wallet_transaction()` (per-user lock, READ COMMITTED check, lock timeout) + its tests (isolation guard, lock timeout).
 - [x] `ledger.service.post_entry()` + balance queries + account creation.
 - [x] Unit + Hypothesis property tests for the ledger (fake Stripe events, real Postgres).
-- [ ] Async webhook endpoint with signature verification, idempotent handlers (business keys + conditional status updates), taking the user's wallet lock for wallet postings (test with `stripe trigger`).
+- [x] Async webhook endpoint with signature verification, idempotent handlers (business keys + conditional status updates), taking the user's wallet lock for wallet postings. Tested live against the sandbox (`make serve` + `make listen`). `stripe trigger payment_intent.succeeded` fails on API version 2026-11-18 (its fixture sends `payment_method_types`), so events were produced with `stripe payment_intents create ... -d confirm=true` instead.
+- **Finding (fee timing):** for a sandbox card payment, the charge had **no balance transaction yet** when `payment_intent.succeeded` arrived, so the fee lookup failed and the handler returned 500 (nothing written); the redelivered event applied correctly a minute later. Fine with Stripe's retries, but it delays crediting the wallet. Check in Phase 2 whether ACH behaves the same; if so, decide between relying on retries and posting the fee as a separate later entry (e.g. on `charge.updated`).
 - **Done when:** property tests pass; replaying a webhook 10× yields one ledger entry.
 
 ### Phase 2: funding rail (Plaid + ACH) + policy engine

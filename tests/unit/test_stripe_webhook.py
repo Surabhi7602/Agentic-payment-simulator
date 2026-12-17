@@ -19,7 +19,8 @@ from fastapi.testclient import TestClient
 from agent_wallet.api import create_app
 from agent_wallet.config import ConfigError, Settings
 from agent_wallet.db import WalletLockTimeout
-from agent_wallet.webhooks.stripe_events import HANDLERS, WEBHOOK_PATH, Event
+from agent_wallet.webhooks.funding import FUNDING_EVENT_TYPES
+from agent_wallet.webhooks.stripe_events import WEBHOOK_PATH, Event, default_handlers
 
 SECRET = "whsec_test_secret_for_unit_tests"
 SENTINEL = "do-not-log-this-payload-value"
@@ -184,12 +185,22 @@ def test_refuses_to_start_without_webhook_secret(monkeypatch: pytest.MonkeyPatch
         create_app(settings=Settings(_env_file=None))  # type: ignore[call-arg]
 
 
+def test_refuses_to_start_without_stripe_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    settings = Settings(_env_file=None, stripe_webhook_secret=SECRET)  # type: ignore[call-arg]
+    with pytest.raises(ConfigError, match="STRIPE_SECRET_KEY"):
+        create_app(settings=settings)
+
+
 def test_funding_events_are_registered() -> None:
-    assert {
+    settings = Settings(_env_file=None, stripe_secret_key="sk_test_unit")  # type: ignore[call-arg]
+    handlers = default_handlers(settings)
+    assert set(FUNDING_EVENT_TYPES) == {
         "payment_intent.processing",
         "payment_intent.succeeded",
         "payment_intent.payment_failed",
-    } <= HANDLERS.keys()
+    }
+    assert set(FUNDING_EVENT_TYPES) <= handlers.keys()
 
 
 def test_healthz(client: TestClient) -> None:

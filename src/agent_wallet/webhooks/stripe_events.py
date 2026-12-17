@@ -28,7 +28,13 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from agent_wallet.config import Settings
 from agent_wallet.db import WalletLockTimeout
+from agent_wallet.webhooks.funding import (
+    FUNDING_EVENT_TYPES,
+    FundingEventHandler,
+    stripe_fee_lookup,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -70,17 +76,11 @@ def verify_event(payload: bytes, signature_header: str | None, secret: str) -> d
     return event
 
 
-def _pending_step_2(event: Event) -> None:
-    # Placeholder until the funding handlers land (PLAN.md §12 Phase 1, "idempotent handlers").
-    logger.info("stripe event %s (%s): no handler logic yet; nothing changed", *_ids(event))
-
-
-# Event type -> handler. Phase 1 handles the ACH funding events; Issuing events come in Phase 3.
-HANDLERS: dict[str, Handler] = {
-    "payment_intent.processing": _pending_step_2,
-    "payment_intent.succeeded": _pending_step_2,
-    "payment_intent.payment_failed": _pending_step_2,
-}
+def default_handlers(settings: Settings) -> dict[str, Handler]:
+    """The production handlers. Needs the Stripe key (the fee is read from Stripe)."""
+    funding = FundingEventHandler(fee_lookup=stripe_fee_lookup(settings.require_stripe_key()))
+    # Phase 1 handles the ACH funding events; Issuing events come in Phase 3.
+    return dict.fromkeys(FUNDING_EVENT_TYPES, funding)
 
 
 def dispatch(event: Event, handlers: Mapping[str, Handler]) -> bool:
