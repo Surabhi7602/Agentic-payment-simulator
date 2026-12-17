@@ -8,6 +8,7 @@ reason is the first failure.
 
 from __future__ import annotations
 
+from agent_wallet.money import money
 from agent_wallet.policy.model import (
     APPROVED,
     ApprovalGrant,
@@ -103,10 +104,3 @@ def _usable_grant(request: PurchaseRequest, ctx: PolicyContext) -> ApprovalGrant
         and ctx.now < g.grant_expires_at
     ]
     return min(usable, key=lambda g: (g.grant_expires_at, str(g.id)), default=None)
-
-
-def money(minor: int) -> str:
-    """Format cents for humans without floats: 12345 -> "$123.45", -500 -> "-$5.00"."""
-    sign = "-" if minor < 0 else ""
-    dollars, cents = divmod(abs(minor), 100)
-    return f"{sign}${dollars:,}.{cents:02d}"

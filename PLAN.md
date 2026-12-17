@@ -105,9 +105,12 @@ Agentic-payment-simulator/
       service.py         # post_entry(), the ONLY write path to the ledger
       recipes.py         # §6 posting recipes as code: event -> idempotency key + postings
       errors.py
+    money.py             # cents helpers: exact dollars->cents, formatting
+    users.py             # create user + wallet accounts
+    bank_links.py        # link-bank flow: Plaid -> mandate -> Stripe -> one DB write
     rails/
-      plaid_client.py    # sandbox item, auth, balance
-      stripe_ach.py      # customer, payment method, ACH PaymentIntent
+      plaid_client.py    # sandbox item (custom user with Stripe test numbers), balance, processor token
+      stripe_ach.py      # customer, SetupIntent (processor token + mandate), ACH PaymentIntent
       stripe_issuing.py  # cardholder, card, test-helper auth/capture/expire, funding
     webhooks/
       stripe_events.py   # async endpoint: signature check, dispatch by event type
@@ -651,10 +654,14 @@ Phases are done in order; each ends with a "done when" check before the next one
 - **Done when:** property tests pass; replaying a webhook 10× yields one ledger entry.
 
 ### Phase 2: funding rail (Plaid + ACH) + policy engine
-- [ ] Owner reviews the ADR-001 draft (`docs/adr/001-when-ach-funds-become-spendable.md`).
-- [ ] Plaid sandbox item, auth, balance (`cli link-bank`).
-- [ ] Plaid → Stripe bridge (Path A, timeboxed → Path B).
-- [ ] ACH mandate acceptance in `cli link-bank`, stored on `bank_links` and sent with the PaymentIntent.
+- [x] Owner reviews the ADR-001 draft (`docs/adr/001-when-ach-funds-become-spendable.md`): accepted.
+- [x] Plaid sandbox item, auth, balance (`cli link-bank`).
+- [x] Plaid → Stripe bridge: **Path A works** (Path B not needed). Findings:
+  - Plaid: enable the Stripe integration at dashboard.plaid.com/developers/integrations, or `/processor/token/create` fails with `INVALID_PRODUCT`.
+  - Stripe: passing the processor token (`payment_method_data.us_bank_account.external_token`) is a **preview feature**: the SetupIntent call must send `Stripe-Version: 2026-10-28.preview` (`rails/stripe_ach.py`, that call only).
+  - Stripe's sandbox only accepts its own test account numbers, so Plaid's `user_good` is rejected. `link-bank` uses a custom Plaid user (`user_custom` + JSON config) whose one checking account has Stripe's test numbers; `--test-account` picks success or a failure number.
+  - Plaid's custom user reports less than its starting balance as available (it simulates pending transactions).
+- [x] ACH mandate acceptance in `cli link-bank`, stored on `bank_links`. Sent to Stripe on a **SetupIntent** at link time, which returns the reusable PaymentMethod and a Mandate id; `cli fund` reuses both.
 - [ ] ACH PaymentIntent (`cli fund`): row first (`initiating`), then Stripe, then update; `--resume` for stuck transfers; webhook handlers + state machine.
 - [ ] Failure path using Stripe ACH test numbers; out-of-order catch-up; fee posting.
 - [x] Policy engine (pure) + `policy.yaml` + `merchants.yaml` + unit tests. Built here because it has no Stripe dependency and keeps Phase 3 smaller.

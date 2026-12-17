@@ -10,7 +10,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agent_wallet.policy.engine import evaluate, money
+from agent_wallet.money import money
+from agent_wallet.policy.engine import evaluate
 from agent_wallet.policy.model import (
     APPROVED,
     ApprovalGrant,

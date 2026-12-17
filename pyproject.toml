@@ -54,7 +54,7 @@ plugins = ["pydantic.mypy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers -m 'not integration'"  # `make test-integration` runs them
 markers = [
     "integration: hits real Stripe/Plaid sandboxes; needs keys in .env",
     "db: needs the local Postgres from `make up`",

@@ -10,8 +10,10 @@ design and scope; read the relevant section before changing a component.
 - `make migrate` — apply migrations to the dev DB
 - `make test` — migrates the `wallet_test` DB, then runs pytest
 - `make check` — lint + typecheck + tests (run before saying work is done)
-- `ModuleNotFoundError: agent_wallet` → `make unhide-pth` (uv marks venv `.pth` files hidden on
-  macOS and Python 3.12 skips them; see the Makefile comment)
+- Keep the project out of iCloud-synced folders (e.g. `~/Desktop`, `~/Documents` with
+  "Desktop & Documents" sync on). iCloud re-marks the venv's `.pth` files hidden, Python 3.12
+  skips hidden `.pth` files, and imports fail with `ModuleNotFoundError: agent_wallet`. It
+  would also upload `.env`. The project lives in `~/code/Agentic-payment-simulator`.
 
 ## Rules that must not be broken
 - **Sandbox only.** `config.py` refuses non-`sk_test_` Stripe keys and any `PLAID_ENV` other
